@@ -1,5 +1,6 @@
 
 local ROOT_SERVICE = game:GetService("ServerStorage")
+local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local StorageTypes = require(script.Parent.Types.StorageTypes)
 local SourceWriter = require(script.Parent.Util.SourceWriter)
 local PathLocation = require(script.Parent.Util.PathLocation)
@@ -131,6 +132,33 @@ function PluginStorage:WriteTable(path: StorageTypes.Path, content: StorageTypes
 
     if not ok then
         local message = `Failed to write "{path}": {result}`
+        warn(`[PluginStorage] {message}`)
+        return { ok = false, message = message }
+    end
+    return { ok = true }
+end
+
+-- Removes the ModuleScript at `path` as an undoable change. Folders are left in place.
+-- The file is unparented rather than destroyed so Ctrl+Z can bring it back.
+function PluginStorage:RemoveFile(path: StorageTypes.Path): StorageTypes.WriteResult
+    local file = PathLocation.findFile(self.folder, path)
+    if not file then
+        return { ok = false, message = `"{path}" does not exist` }
+    end
+
+    local recording = ChangeHistoryService:TryBeginRecording(`Remove "{path}"`)
+    local ok, err = pcall(function()
+        file.Parent = nil
+    end)
+    if recording then
+        ChangeHistoryService:FinishRecording(
+            recording,
+            if ok then Enum.FinishRecordingOperation.Commit else Enum.FinishRecordingOperation.Cancel
+        )
+    end
+
+    if not ok then
+        local message = `Failed to remove "{path}": {err}`
         warn(`[PluginStorage] {message}`)
         return { ok = false, message = message }
     end

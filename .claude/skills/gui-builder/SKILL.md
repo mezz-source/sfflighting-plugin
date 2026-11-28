@@ -24,6 +24,7 @@ Read `Builder.luau` before changing it. It is the source of truth if this file a
 - `Builder.themed(Enum.StudioStyleGuideColor.X, modifier?)` returns a color that follows Studio's light/dark theme.
 - `Builder.Theme` holds fonts, sizes, spacing and `Colors.*` (ready-made themed colors).
 - `Builder.ClassDefaults` holds the per-class default tables.
+- Builder icons (BuilderIcons font glyphs, written by name, see https://voxlenox.github.io/RobloxBuilderIconList/): `Builder.IconLabel({ Text = "studio" })` for a label that is only icons, `Builder.icon("youtube twitch")` for inline rich-text markup, `Builder.withIcons("I love :studio:")` to swap `:name:` tokens. Any `Text` containing icon markup gets `RichText = true` automatically. The font is `Builder.Theme.IconFont`.
 - `Builder.cleanup()` disconnects the theme listener. It must be called from `plugin.Unloading`, once, in the plugin entry point.
 
 Props tables take instance properties plus four special keys:

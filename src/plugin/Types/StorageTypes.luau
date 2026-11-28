@@ -8,7 +8,7 @@ export type ValidValues =
 Vector3 |
 Color3 |
 number |
-BoolValue |
+boolean |
 CFrame |
 Instance |
 string |
@@ -64,6 +64,7 @@ export type StorageFolder = {
 
     WriteTable: (self: StorageFolder, path: Path, content: TableData) -> WriteResult,
     GetTable: (self: StorageFolder, path: Path) -> TableData?,
+    RemoveFile: (self: StorageFolder, path: Path) -> WriteResult,
 }
 
 return StorageTypes

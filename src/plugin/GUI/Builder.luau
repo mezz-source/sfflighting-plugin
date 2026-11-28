@@ -21,6 +21,12 @@
             Attributes = { PresetId = "abc" },
         })
 
+    Builder icons (glyphs from the BuilderIcons font, written by name):
+        Builder.IconLabel({ Text = "studio" })              -- whole label is a glyph
+        Builder.TextLabel({ Text = "I love " .. Builder.icon("studio") })
+        Builder.TextLabel({ Text = Builder.withIcons("Save :cloud: to :studio:") })
+    Text containing icon markup turns on RichText automatically.
+
     Special keys (not instance properties):
         Children   : { Instance }               parented to the new instance
         Events     : { [signalName]: callback } connected on the new instance
@@ -53,7 +59,11 @@ local function isThemedColor(value: any): boolean
     return type(value) == "table" and getmetatable(value) == ThemedColorMeta
 end
 
+local ICON_FONT_FAMILY = "rbxasset://LuaPackages/Packages/_Index/BuilderIcons/BuilderIcons/BuilderIcons.json"
+
 local Theme = {
+    IconFontFamily = ICON_FONT_FAMILY,
+    IconFont = Font.new(ICON_FONT_FAMILY),
     Font = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Regular),
     FontBold = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Bold),
     TextSize = 14,
@@ -71,12 +81,18 @@ local Theme = {
         DimmedText = Builder.themed(Enum.StudioStyleGuideColor.DimmedText),
         Background = Builder.themed(Enum.StudioStyleGuideColor.MainBackground),
         InputBackground = Builder.themed(Enum.StudioStyleGuideColor.InputFieldBackground),
+        SelectedText = Builder.themed(Enum.StudioStyleGuideColor.MainText, Enum.StudioStyleGuideModifier.Selected),
+        ButtonAlt = Builder.themed(Enum.StudioStyleGuideColor.Button, Enum.StudioStyleGuideModifier.Hover),
+        ButtonAltSelected = Builder.themed(Enum.StudioStyleGuideColor.Button, Enum.StudioStyleGuideModifier.Selected),
         Button = Builder.themed(Enum.StudioStyleGuideColor.MainButton),
         ButtonHover = Builder.themed(Enum.StudioStyleGuideColor.MainButton, Enum.StudioStyleGuideModifier.Hover),
         ButtonDisabled = Builder.themed(Enum.StudioStyleGuideColor.Button, Enum.StudioStyleGuideModifier.Disabled),
         Border = Builder.themed(Enum.StudioStyleGuideColor.Border),
         ScrollBar = Builder.themed(Enum.StudioStyleGuideColor.ScrollBar),
         Accent = Builder.themed(Enum.StudioStyleGuideColor.MainButton),
+        Note = Builder.themed(Enum.StudioStyleGuideColor.LinkText), -- blue, for informational callouts
+        Warning = Builder.themed(Enum.StudioStyleGuideColor.WarningText), -- orange, for warning callouts
+        Error = Builder.themed(Enum.StudioStyleGuideColor.ErrorText), -- red, for error callouts
     },
 }
 
@@ -222,6 +238,11 @@ local SPECIAL_KEYS = {
 }
 
 local function setProperty(instance: Instance, prop: string, value: any)
+    -- Icon markup only renders as rich text.
+    if prop == "Text" and type(value) == "string" and string.find(value, ICON_FONT_FAMILY, 1, true) then
+        (instance :: any).RichText = true
+    end
+
     local resolved = value
     if isThemedColor(value) then
         resolved = resolveThemedColor(value)
@@ -315,6 +336,31 @@ function Builder.apply<T>(instance: T & Instance, props: Props): T
 end
 
 ------------------------------------------------------------------------------
+-- Builder icons
+------------------------------------------------------------------------------
+
+--[[
+    Returns rich text that renders the named BuilderIcons glyph(s), e.g.
+    Builder.icon("studio") or Builder.icon("youtube twitch"). Names are font
+    ligatures, so several can be given with or without spaces between them
+    (spaces show as gaps). Names are listed at
+    https://voxlenox.github.io/RobloxBuilderIconList/
+]]
+function Builder.icon(names: string): string
+    return string.format('<font family="%s">%s</font>', ICON_FONT_FAMILY, names)
+end
+
+--[[
+    Replaces :name: tokens with icon markup, e.g.
+    Builder.withIcons("I love :studio:"). Only names made of letters, digits
+    and dashes match. The rest of the text is passed through unchanged, so
+    escape any literal <, > or & yourself (rich text is turned on).
+]]
+function Builder.withIcons(text: string): string
+    return (string.gsub(text, ":([%w%-]+):", Builder.icon))
+end
+
+------------------------------------------------------------------------------
 -- Typed shortcuts
 ------------------------------------------------------------------------------
 
@@ -328,6 +374,15 @@ end
 
 function Builder.TextLabel(props: Props?): TextLabel
     return Builder.new("TextLabel", props) :: TextLabel
+end
+
+-- A TextLabel whose Text is one or more icon names drawn in the icon font.
+function Builder.IconLabel(props: Props?): TextLabel
+    return Builder.new("TextLabel", merge({
+        FontFace = Theme.IconFont,
+        TextXAlignment = Enum.TextXAlignment.Center,
+        TextTruncate = Enum.TextTruncate.None,
+    }, props or {})) :: TextLabel
 end
 
 function Builder.TextButton(props: Props?): TextButton

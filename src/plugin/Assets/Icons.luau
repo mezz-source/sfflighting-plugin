@@ -8,7 +8,7 @@ local Toolbar: AssetTypes.ContentList = {
 
 local PresetIcons: AssetTypes.ContentList = {
     ["DataOnly"] = Content.fromAssetId(71949624433912),
-    ["Zone"] = Content.fromAssetId(385134056)
+    ["Zone"] = Content.fromAssetId(385134055)
 }
 
 Icons.PresetIcons = PresetIcons

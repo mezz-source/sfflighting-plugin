@@ -126,9 +126,11 @@ export type HandleSource = "Data" | "Part"
 -- Only the usable methods and its source are exposed; the backing data stays internal.
 export type Handle = {
 	Source: HandleSource,
+	SourcePart: BasePart?,
 
 	Get: (self: Handle, fieldName: string) -> StorageTypes.ValidValues?,
 	GetAll: (self: Handle) -> ZoneData,
+	GetSourcePart: (self: Handle) -> BasePart?,
 	Update: (self: Handle, data: StorageTypes.FieldList) -> (),
 	FieldExists: (self: Handle, fieldName: string) -> boolean,
 	UpdateField: (self: Handle, fieldName: string, value: StorageTypes.ValidValues) -> (),
