@@ -38,6 +38,7 @@ local ACTION_BUTTONS = {
     { Name = "LoadSelected", Text = "Load Selected", Enabled = false },
     { Name = "ExportToPart", Text = "Export to Part", Enabled = false },
     { Name = "ImportFromPart", Text = "Import from Part", Enabled = true }, -- enabled for testing
+    { Name = "ImportCurrentLighting", Text = "Import Current Lighting", Enabled = true },
     { Name = "Refresh", Text = "Refresh", Enabled = true}
 }
 
@@ -372,6 +373,13 @@ function PresetGui:newPresetSelected(presetId: string?, preset: PresetFactory.Pr
     local handle = presetId and self.presetHandles[presetId]
     self:_beginEditState(if handle then handle:GetAll() else nil)
     if handle then
+        -- Part presets also select their zone part in Studio so it's easy to find
+        if handle.Source == LightingDataType.HandleSourceEnum.Part then
+            local part = handle:GetSourcePart()
+            if part and part.Parent then
+                Selection:Set({ part })
+            end
+        end
         self:setFields(handleToFields(handle))
         local zoneName = handle:Get("Zone_Name")
         self.nameBox.Text = if type(zoneName) == "string" then zoneName
@@ -746,6 +754,36 @@ function PresetGui:importFromPart()
     local written, message = LightingHandler.exportToFile(data, presetName)
     if not written then
         self:showError(`Could not save imported preset: {message}`)
+        return
+    end
+
+    self:refresh()
+    self:selectPreset(LightingHandler.getPresetTag(presetName))
+end
+
+--[[
+    Reads the place's current lighting through the Editor, gives it a generic
+    Zone_Name (Import_{UniqueId}), writes it to a new preset file named
+    imported_lighting_{UniqueId}, refreshes the list and selects the new preset.
+    Fields the Editor doesn't read are left out, so they keep their defaults.
+]]
+function PresetGui:importCurrentLighting()
+    if not LightingHandler then return end
+
+    local ok, result = LightingHandler.importFromLighting()
+    if not ok then
+        self:showError(result :: string)
+        return
+    end
+    local data = result :: LightingDataType.ZoneData
+
+    local uniqueId = string.gsub(HttpService:GenerateGUID(false), "-", "")
+    ;(data :: any).Zone_Name = `Import_{uniqueId}`
+    local presetName = `{LightingHandler.IMPORTED_PREFIX}lighting_{uniqueId}`
+
+    local written, message = LightingHandler.exportToFile(data, presetName)
+    if not written then
+        self:showError(`Could not save imported lighting: {message}`)
         return
     end
 
@@ -1146,6 +1184,9 @@ function PresetGui:_initGui()
     end)
     self.buttons.ImportFromPart.Click:Connect(function()
         self:importFromPart()
+    end)
+    self.buttons.ImportCurrentLighting.Click:Connect(function()
+        self:importCurrentLighting()
     end)
     self.buttons.ExportToPart.Click:Connect(function()
         self:exportToPart()

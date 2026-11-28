@@ -11,6 +11,9 @@ export type LightingHandler = {
 		-- Writes zone data to Lighting as one undoable change and returns the
 		-- warnings collected (e.g. a missing sky). Errors on failure.
 		update: (data: LightingDataType.ZoneData) -> { string },
+		-- Reads the place's current lighting into partial zone data (no zone
+		-- name, transition, music, sounds or first person fields)
+		read: () -> LightingDataType.ZoneData,
 	},
 
 	init: (storage: PluginStorageTypes.PluginStorage) -> LightingHandler,
@@ -27,6 +30,7 @@ export type LightingHandler = {
 
 	-- Imports / exports return (ok, result); on failure result is an error message
 	importFromPart: (part: BasePart) -> (boolean, LightingDataType.ZoneData | string),
+	importFromLighting: () -> (boolean, LightingDataType.ZoneData | string),
 	exportToPart: (zoneData: LightingDataType.ZoneData, part: BasePart) -> (boolean, string?),
 	exportToFile: (zoneData: LightingDataType.ZoneData, presetName: string) -> (boolean, string?),
 	deletePreset: (handleTag: string) -> (boolean, string?),

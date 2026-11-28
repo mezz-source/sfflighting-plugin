@@ -165,6 +165,16 @@ function LightingHandler.importFromPart(part: BasePart): (boolean, LightingDataT
     return true, result
 end
 
+-- Reads the place's current lighting into partial zone data through the Editor.
+-- The result has no Zone_Name; callers must fill one in before saving.
+function LightingHandler.importFromLighting(): (boolean, LightingDataType.ZoneData | string)
+    local ok, result = pcall(Editor.read)
+    if not ok then
+        return false, `Failed to read the current lighting: {result}`
+    end
+    return true, result
+end
+
 -- Sets each valid field of `zoneData` as an attribute on `part`
 function LightingHandler.exportToPart(zoneData: LightingDataType.ZoneData, part: BasePart): (boolean, string?)
     local validData = ZoneData.validate(zoneData :: any)

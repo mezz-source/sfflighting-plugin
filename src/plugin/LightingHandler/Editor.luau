@@ -4,7 +4,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LightingDataType = require(script.Parent.Parent.Types.LightingDataType)
 
--- Applies zone data to the place's lighting: Lighting properties, post effects,
+-- Applies zone data to the place's lighting (update), or reads the current
+-- lighting back into zone data (read): Lighting properties, post effects,
 -- atmosphere, clouds, terrain colors and the skybox.
 -- Only fields present in the data are written; missing fields leave the current value alone.
 -- Ignored fields: Zone_Name, Previous_Zone, TransitionTime, music/song fields,
@@ -204,7 +205,160 @@ local function updateSky(data: LightingDataType.ZoneData, warnings: { string })
 	source:Clone().Parent = Lighting
 end
 
+-- Section readers ------------------------------------------------------------
+-- The inverse of the writers above: each copies what can be told from the
+-- current place into `data`. Every field is filled in, so a section whose
+-- instance doesn't exist reads the defaults of a fresh one instead.
+
+-- Calls `read` with the existing instance, or with a temporary unparented one
+-- of `className` so its default property values can be read
+local function withInstance<T>(existing: T?, className: string, read: (T) -> ())
+	if existing then
+		read(existing)
+		return
+	end
+
+	local temp = Instance.new(className :: any)
+	read((temp :: any) :: T)
+	temp:Destroy()
+end
+
+local function readBaseLighting(data: { [string]: any })
+	data.Brightness = Lighting.Brightness
+	data.Ambient = Lighting.Ambient
+	data.OutdoorColor = Lighting.OutdoorAmbient
+	data.ColorBottom = Lighting.ColorShift_Bottom
+	data.ColorTop = Lighting.ColorShift_Top
+	data.ClockTime = Lighting.ClockTime
+	data.GeographicLatitude = Lighting.GeographicLatitude
+	data.DiffuseScale = Lighting.EnvironmentDiffuseScale
+	data.SpecularScale = Lighting.EnvironmentSpecularScale
+end
+
+local function readAtmosphere(data: { [string]: any })
+	withInstance(getAtmosphere(false), "Atmosphere", function(atmosphere: Atmosphere)
+		data.AtmosphereColor = atmosphere.Color
+		data.AtmosphereDecay = atmosphere.Decay
+		data.AtmosphereDensity = atmosphere.Density
+		data.AtmosphereOffset = atmosphere.Offset
+		data.AtmosphereGlare = atmosphere.Glare
+		data.AtmosphereHaze = atmosphere.Haze
+	end)
+end
+
+-- For toggled effects: a missing effect reads as Use* = false with default values;
+-- an existing one reads its Enabled state and values.
+
+local function readColorCorrection(data: { [string]: any })
+	local existing = getColorCorrection(false)
+	data.UseColorCorrection = existing ~= nil and existing.Enabled
+	withInstance(existing, "ColorCorrectionEffect", function(effect: ColorCorrectionEffect)
+		data.CCBrightness = effect.Brightness
+		data.CCContrast = effect.Contrast
+		data.CCSaturation = effect.Saturation
+		data.CCTintColor = effect.TintColor
+	end)
+end
+
+local function readSunRays(data: { [string]: any })
+	local existing = getSunRays(false)
+	data.UseSunrays = existing ~= nil and existing.Enabled
+	withInstance(existing, "SunRaysEffect", function(effect: SunRaysEffect)
+		data.SunRaysIntensity = effect.Intensity
+		data.SunRaysSpread = effect.Spread
+	end)
+end
+
+local function readBloom(data: { [string]: any })
+	local existing = getBloom(false)
+	data.UseBloom = existing ~= nil and existing.Enabled
+	withInstance(existing, "BloomEffect", function(effect: BloomEffect)
+		data.BloomIntensity = effect.Intensity
+		data.BloomSize = effect.Size
+		data.BloomThreshold = effect.Threshold
+	end)
+end
+
+local function readClouds(data: { [string]: any })
+	-- Zone data has no cloud toggle, so disabled clouds read as no cover
+	local existing = getClouds(false)
+	withInstance(existing, "Clouds", function(clouds: Clouds)
+		data.CloudCover = if existing and existing.Enabled then clouds.Cover else 0
+		data.CloudDensity = clouds.Density
+		data.CloudColor = clouds.Color
+	end)
+end
+
+local function readTerrain(data: { [string]: any })
+	local terrain = workspace.Terrain
+
+	data.WaterColor = terrain.WaterColor
+	data.WaterWaveSize = terrain.WaterWaveSize
+	data.GrassColor = terrain:GetMaterialColor(Enum.Material.Grass)
+	data.GroundColor = terrain:GetMaterialColor(Enum.Material.Ground)
+end
+
+local function readSky(data: { [string]: any })
+	-- Only report a sky name that update() could apply again, i.e. one that
+	-- also exists in the sky folder (applied skies keep their source's name).
+	-- Blank otherwise, which update() skips.
+	data.SkyboxName = ""
+
+	local sky = Lighting:FindFirstChildOfClass("Sky")
+	if not sky then return end
+
+	local skyFolder = ReplicatedStorage:FindFirstChild(SKY_FOLDER_NAME)
+	local source = skyFolder and skyFolder:FindFirstChild(sky.Name)
+	if source and source:IsA("Sky") then
+		data.SkyboxName = sky.Name
+	end
+end
+
+-- Blank values for the fields that can't be told from the place.
+-- update() ignores all of them, so they only give the data its full shape.
+local BLANK_FIELDS = table.freeze({
+	Zone_Name = "",
+	Previous_Zone = "",
+	TransitionTime = 0,
+	MusicName = "",
+	Volume = 0,
+	UseAdaptiveMusic = false,
+	AmbientReverb = "",
+	AmbientSound = "",
+	SongTitle = "",
+	SongAuthor = "",
+	FirstPerson = false,
+})
+
 -- Public -------------------------------------------------------------------
+
+--[[
+	Reads the place's current lighting back into zone data with every field
+	set: Lighting properties, post effects, atmosphere, clouds, terrain colors
+	and the skybox name. Sections without an instance read its defaults.
+	Fields that can't be told from the place (Zone_Name, Previous_Zone,
+	TransitionTime, music/song fields, AmbientReverb, AmbientSound and
+	FirstPerson) are set to blank values ("", 0 or false).
+]]
+function Editor.read(): LightingDataType.ZoneData
+	local data: { [string]: any } = table.clone(BLANK_FIELDS)
+
+	readBaseLighting(data)
+	readAtmosphere(data)
+	readColorCorrection(data)
+	readSunRays(data)
+	readBloom(data)
+	readClouds(data)
+	readTerrain(data)
+	readSky(data)
+
+	-- Catches a field added to AttributeNames without a reader or blank value
+	for _, name in LightingDataType.AttributeNames do
+		assert(data[name] ~= nil, `[Editor] read() has no value for "{name}"`)
+	end
+
+	return (data :: any) :: LightingDataType.ZoneData
+end
 
 --[[
 	Writes `data` to Lighting, its effects, Terrain and the sky as one undoable
