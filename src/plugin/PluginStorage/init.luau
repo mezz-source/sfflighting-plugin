@@ -1,9 +1,9 @@
-local ServerScriptService = game:GetService("ServerScriptService")
 
 local ROOT_SERVICE = game:GetService("ServerStorage")
-local StorageTypes = require(ServerScriptService.SFFLightingPlugin.Types.StorageTypes)
-local _SourceWriter = require(ServerScriptService.SFFLightingPlugin.Util.SourceWriter)
-local PathLocation = require(ServerScriptService.SFFLightingPlugin.Util.PathLocation)
+local StorageTypes = require(script.Parent.Types.StorageTypes)
+local SourceWriter = require(script.Parent.Util.SourceWriter)
+local PathLocation = require(script.Parent.Util.PathLocation)
+local PluginStorageTypes = require(script.Parent.Types.PluginStorageTypes)
 
 local ROOT_NAME = "SFFLightingStorage"
 
@@ -55,10 +55,12 @@ local function makeStorageFolder(path: StorageTypes.Path): Folder?
     return PathLocation.makeDirectory(root, path) :: Folder
 end
 
-function PluginStorage.init()
+function PluginStorage.init(): PluginStorageTypes.PluginStorage
     if not rootFolderExists() then
         setupRootFolder()
     end
+
+    return (PluginStorage :: any) :: PluginStorageTypes.PluginStorage
 end
 
 -- Root-level queries, usable before any storage object exists
@@ -113,9 +115,26 @@ end
 
 -- Data files are ModuleScripts whose source returns a table literal.
 
+-- Serializes `content` into the ModuleScript at `path` (as `return { ... }`),
+-- creating it and any missing parent directories. Overwrites existing files.
 function PluginStorage:WriteTable(path: StorageTypes.Path, content: StorageTypes.TableData): StorageTypes.WriteResult
-    -- TODO: SourceWriter serializes `content` into the ModuleScript at `path`
-    return { ok = false, message = "WriteTable not implemented yet" }
+    local ok, result = pcall(function()
+        local parentPath, name = PathLocation.parent(path)
+        if not name then
+            error(`"{path}" is not a file path`, 0)
+        end
+
+        local existing = PathLocation.findFile(self.folder, path)
+        local parent = existing and existing.Parent or PathLocation.makeDirectory(self.folder, parentPath)
+        SourceWriter.writeModule(parent :: Instance, name, content, existing)
+    end)
+
+    if not ok then
+        local message = `Failed to write "{path}": {result}`
+        warn(`[PluginStorage] {message}`)
+        return { ok = false, message = message }
+    end
+    return { ok = true }
 end
 
 -- Requires the ModuleScript at `path` and returns its table.

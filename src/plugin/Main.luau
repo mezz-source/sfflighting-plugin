@@ -1,0 +1,45 @@
+local PluginStorage = require(script.Parent.PluginStorage)
+local PresetGui = require(script.Parent.GUI.PresetGui)
+local LightingHandler = require(script.Parent.LightingHandler)
+local PluginStorageTypes = require(script.Parent.Types.PluginStorageTypes)
+local LightingHandlerTypes = require(script.Parent.Types.LightingHandlerTypes)
+local CursorChanger = require(script.Parent.Util.CursorChanger)
+local Main = {}
+local Plugin = nil
+
+local function initToolBar()
+    local toolbar = Plugin:CreateToolbar("SFF Tools")
+    return toolbar
+end
+
+function Main.init(plugin: Plugin)    
+    Plugin = plugin
+
+    -- assert(plugin, "Must be required as a plugin")
+    CursorChanger.init(Main)
+    Main.toolBar = initToolBar()
+    Main.LightingHandler = LightingHandler.init()
+    Main.Storage = PluginStorage.init()
+    PresetGui.init(Main)
+
+    print("INIT PRESET GUI", Main)
+    PresetGui.new()
+end
+
+function Main.getPlugin(): Plugin
+    return Plugin
+end
+
+function Main.getToolbar(): PluginToolbar
+    return Main.toolBar
+end
+
+function Main.getStorage(): PluginStorageTypes.PluginStorage
+    return Main.Storage
+end
+
+function Main.getLightingHandler(): LightingHandlerTypes.LightingHandler
+    return Main.LightingHandler
+end
+
+return Main

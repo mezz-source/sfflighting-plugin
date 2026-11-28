@@ -1,3 +1,4 @@
+local StorageTypes = require(script.Parent.Parent.Types.StorageTypes)
 local LightingDataTypes = {}
 
 LightingDataTypes.AttributeNames = table.freeze({
@@ -111,6 +112,26 @@ export type ZoneData = {
 	SongAuthor			: string?,  -- The OST author's display name
 	
 	FirstPerson			: boolean?  -- Whether LockFirstPerson is enabled
+}
+
+LightingDataTypes.HandleSourceEnum = table.freeze({
+	Data = "Data",
+	Part = "Part"
+})
+
+-- Where a handle's data originally came from: a saved table or a zone part's attributes
+export type HandleSource = "Data" | "Part"
+
+-- Public interface of a LightingHandle (see LightingHandler/LightingHandle.luau).
+-- Only the usable methods and its source are exposed; the backing data stays internal.
+export type Handle = {
+	Source: HandleSource,
+
+	Get: (self: Handle, fieldName: string) -> StorageTypes.ValidValues?,
+	GetAll: (self: Handle) -> ZoneData,
+	Update: (self: Handle, data: StorageTypes.FieldList) -> (),
+	FieldExists: (self: Handle, fieldName: string) -> boolean,
+	UpdateField: (self: Handle, fieldName: string, value: StorageTypes.ValidValues) -> (),
 }
 
 return LightingDataTypes

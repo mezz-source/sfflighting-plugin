@@ -1,8 +1,7 @@
-local ServerScriptService = game:GetService("ServerScriptService")
-local AssetTypes = require(ServerScriptService.SFFLightingPlugin.Types.AssetTypes)
+local AssetTypes = require(script.Parent.Parent.Types.AssetTypes)
 local Icons = {}
 
-local ToolBar: AssetTypes.ContentList = {
+local Toolbar: AssetTypes.ContentList = {
     ["Enabled"] = Content.fromAssetId(114766051216449),
     ["Disabled"] = Content.fromAssetId(80510199659615)
 }
@@ -13,6 +12,6 @@ local PresetIcons: AssetTypes.ContentList = {
 }
 
 Icons.PresetIcons = PresetIcons
-Icons.ToolBar = ToolBar
+Icons.Toolbar = Toolbar
 
 return Icons 
