@@ -1,0 +1,12 @@
+{
+  "name": "sfflighting",
+  "tree": {
+    "$className": "DataModel",
+
+    "ServerScriptService": {
+      "SFFLightingPlugin": {
+        "$path": "src/plugin"
+      }
+    }
+  }
+}
